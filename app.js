@@ -141,23 +141,62 @@
     pintarBarra();
   }
 
+  function tarjetaProducto(p, conFamilia) {
+    const max = estado.cat.max_por_producto || 5;
+    const n = estado.cant[p.sku] || 0;
+    return '<div class="producto' + (n ? ' elegido' : '') + '" data-sku="' + esc(p.sku) + '">' +
+      '<div class="info"><div class="nombre">' + esc(p.nombre) + '</div>' +
+      '<div class="precio">' + pesos(p.precio) + (conFamilia && p.familia ? ' <span class="chico">· ' + esc(p.familia) + '</span>' : '') + '</div></div>' +
+      '<div class="cantidad">' +
+      '<button type="button" data-d="-1" aria-label="Quitar uno"' + (n ? '' : ' disabled') + '>−</button>' +
+      '<span>' + n + '</span>' +
+      '<button type="button" data-d="1" aria-label="Agregar uno"' + (n >= max ? ' disabled' : '') + '>+</button>' +
+      '</div></div>';
+  }
+
+  // Sin búsqueda: primero los favoritos y después las familias, que se abren al tocarlas.
+  // Con búsqueda: todos los productos que coinciden, de una vez.
   function pintarProductos() {
     const max = estado.cat.max_por_producto || 5;
     const f = plano(estado.filtro);
     const $l = document.getElementById('lista-productos');
-    const visibles = estado.cat.productos.filter((p) => !f || plano(p.nombre).includes(f));
-    if (!visibles.length) { $l.innerHTML = '<p class="chico centro">No encontramos productos con ese nombre.</p>'; return; }
-    $l.innerHTML = visibles.map((p) => {
-      const n = estado.cant[p.sku] || 0;
-      return '<div class="producto' + (n ? ' elegido' : '') + '" data-sku="' + esc(p.sku) + '">' +
-        '<div class="info"><div class="nombre">' + esc(p.nombre) + '</div>' +
-        '<div class="precio">' + pesos(p.precio) + '</div></div>' +
-        '<div class="cantidad">' +
-        '<button type="button" data-d="-1" aria-label="Quitar uno"' + (n ? '' : ' disabled') + '>−</button>' +
-        '<span>' + n + '</span>' +
-        '<button type="button" data-d="1" aria-label="Agregar uno"' + (n >= max ? ' disabled' : '') + '>+</button>' +
-        '</div></div>';
-    }).join('');
+    const productos = estado.cat.productos;
+    if (!estado.abiertas) estado.abiertas = {};
+    if (f) {
+      const visibles = productos.filter((p) => plano(p.nombre + ' ' + (p.familia || '')).includes(f));
+      $l.innerHTML = visibles.length ? visibles.map((p) => tarjetaProducto(p, true)).join('')
+        : '<p class="chico centro">No encontramos productos con ese nombre.</p>';
+    } else {
+      const top = productos.filter((p) => p.destacado);
+      const familias = [];
+      const porFamilia = {};
+      productos.filter((p) => !p.destacado).forEach((p) => {
+        const fam = p.familia || 'Otros';
+        if (!porFamilia[fam]) { porFamilia[fam] = []; familias.push(fam); }
+        porFamilia[fam].push(p);
+      });
+      familias.sort((a, b) => a.localeCompare(b, 'es'));
+      const elegidosEn = (lista) => lista.filter((p) => estado.cant[p.sku]).length;
+      $l.innerHTML =
+        (top.length ? '<h2 class="seccion">⭐ Los favoritos de Maga Santa</h2>' + top.map((p) => tarjetaProducto(p)).join('') : '') +
+        (familias.length ? '<h2 class="seccion">Explora por familia</h2>' : '') +
+        familias.map((fam) => {
+          const abierta = !!estado.abiertas[fam];
+          const n = elegidosEn(porFamilia[fam]);
+          return '<div class="familia' + (abierta ? ' abierta' : '') + '">' +
+            '<button type="button" class="familia-titulo" data-fam="' + esc(fam) + '" aria-expanded="' + abierta + '">' +
+            '<span>' + esc(fam) + ' <span class="chico">(' + porFamilia[fam].length + ')</span></span>' +
+            (n ? '<span class="familia-cuenta">' + n + ' en tu lista</span>' : '') +
+            '<span class="flecha">' + (abierta ? '▴' : '▾') + '</span></button>' +
+            (abierta ? '<div class="familia-productos">' + porFamilia[fam].map((p) => tarjetaProducto(p)).join('') + '</div>' : '') +
+            '</div>';
+        }).join('');
+    }
+    $l.querySelectorAll('.familia-titulo').forEach((b) => b.addEventListener('click', () => {
+      const fam = b.dataset.fam;
+      estado.abiertas[fam] = !estado.abiertas[fam];
+      pintarProductos();
+    }));
     $l.querySelectorAll('.cantidad button').forEach((b) => b.addEventListener('click', () => {
       const sku = b.closest('.producto').dataset.sku;
       const n = Math.max(0, Math.min(max, (estado.cant[sku] || 0) + Number(b.dataset.d)));

@@ -239,3 +239,18 @@ main { max-width: 640px; margin: 0 auto; padding: 8px 16px 24px; }
 /* paso 3: guardar el link privado va primero y resaltado */
 .tarjeta.guardar { border: 2px solid var(--verde-wa); }
 .tarjeta.guardar .destacado { margin: 10px 0 14px; }
+
+/* paso 1: favoritos y familias plegables */
+.seccion { font-size: 17px; color: var(--azul); margin: 22px 4px 10px; }
+.familia { background: var(--papel); border: 1px solid var(--borde); border-radius: var(--radio); margin-bottom: 8px; overflow: hidden; }
+.familia-titulo {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 14px 16px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-weight: 600; font-size: 15px; color: var(--texto); text-align: left;
+}
+.familia-titulo > span:first-child { flex: 1; }
+.familia-cuenta { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--azul); color: #fff; }
+.flecha { color: var(--suave); }
+.familia.abierta .familia-titulo { border-bottom: 1px solid var(--borde); background: var(--crema); }
+.familia-productos { padding: 8px; }
+.familia-productos .producto:last-child { margin-bottom: 0; }
