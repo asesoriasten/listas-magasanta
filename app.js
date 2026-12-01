@@ -261,6 +261,37 @@
 
     document.getElementById('volver').addEventListener('click', () => { leerForm(); estado.paso = 1; pintarArmar(); });
     document.getElementById('form').addEventListener('submit', crear);
+    preparar();
+  }
+
+  // Mientras la clienta llena sus datos, despierta al servidor y le pide que
+  // deje todo en caché: así «Crear mi lista» responde más rápido.
+  function preparar() {
+    if (Date.now() - (preparar._t || 0) < 60000) return;
+    preparar._t = Date.now();
+    fetch(API + '?a=preparar').catch(() => {});
+  }
+
+  // Pantalla de espera al crear: mensajes que avanzan y un aviso si tarda.
+  function esperando(mostrar) {
+    let $e = document.getElementById('espera');
+    clearInterval(esperando._i);
+    if (!mostrar) { if ($e) $e.remove(); return; }
+    const pasos = ['Guardando tus productos…', 'Creando tu código único…', 'Preparando tus links para compartir…', 'Ya casi…'];
+    $e = document.createElement('div');
+    $e.id = 'espera'; $e.className = 'espera';
+    $e.setAttribute('role', 'status'); $e.setAttribute('aria-live', 'polite');
+    $e.innerHTML = '<div class="espera-caja"><div class="cargando"><span class="punto"></span><span class="punto"></span><span class="punto"></span></div>' +
+      '<p class="espera-texto" id="esperaTexto"></p><p class="chico" id="esperaNota">Toma unos segundos. No cierres esta página.</p></div>';
+    document.body.appendChild($e);
+    const inicio = Date.now();
+    const pintar = () => {
+      const s = (Date.now() - inicio) / 1000;
+      document.getElementById('esperaTexto').textContent = pasos[Math.min(pasos.length - 1, Math.floor(s / 1.8))];
+      if (s > 12) document.getElementById('esperaNota').textContent = 'Está tardando un poco más de lo normal. Sigue esperando, no la cierres 🙏';
+    };
+    pintar();
+    esperando._i = setInterval(pintar, 300);
   }
 
   function leerForm() {
@@ -294,15 +325,18 @@
     if (msg) { $e.textContent = msg; $e.hidden = false; return; }
     $e.hidden = true;
     $b.disabled = true; $b.textContent = 'Creando tu lista…';
+    esperando(true);
     try {
       estado.resultado = await enviar(Object.assign({ a: 'crear' }, d, {
         cumple_dia: Number(d.cumple_dia), cumple_mes: Number(d.cumple_mes),
         items: Object.keys(estado.cant).map((sku) => ({ sku: sku, cantidad: estado.cant[sku] })),
       }));
+      esperando(false);
       estado.paso = 3;
       pintarArmar();
       window.scrollTo(0, 0);
     } catch (e) {
+      esperando(false);
       $e.textContent = e.message; $e.hidden = false;
       $b.disabled = false; $b.textContent = 'Crear mi lista ✨';
     }
@@ -333,7 +367,8 @@
     cabecera('¡Tu lista está lista, ' + r.nombre.split(' ')[0] + '!', 'Guárdala y compártela con quienes te quieren 💚');
     $app.innerHTML = pasos(3) +
       '<div class="tarjeta centro"><p class="chico">Tu código</p><div class="codigo">' + esc(r.codigo) + '</div>' +
-      '<p class="chico">Vale hasta el ' + esc(r.vence_texto) + '. Quien te regale lo muestra en la tienda y tiene ' + pct(t.pct_regalo) + ' de descuento.</p></div>' +
+      '<p class="chico">Vale hasta el ' + esc(r.vence_texto) + '. Quien te regale lo muestra en la tienda y tiene ' + pct(t.pct_regalo) + ' de descuento.</p>' +
+      '<p class="chico">📸 Si quieres, sácale un pantallazo a tu código.</p></div>' +
       '<div class="tarjeta guardar"><h2>1. Guarda tu lista 🔒</h2>' +
       '<p class="destacado"><b>Importante:</b> envíatela a tu propio WhatsApp. Ese mensaje es <b>tu única forma de volver</b> a ver tu lista, ' +
       'cuántos regalos llevas y si ganaste tu ' + pct(t.pct_cumple) + ' de cumpleaños.</p>' +
